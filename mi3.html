@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>加密器1</title>
+<style>
+  :root{--bg:#0f1115;--panel:#1a1d24;--line:#2c313b;--txt:#e6e8ec;--sub:#9aa1ad;--acc:#4f8cff;--ok:#2ecc71;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;padding:24px;line-height:1.6}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font-size:20px;margin-bottom:6px}
+  p.sub{color:var(--sub);font-size:13px;margin-bottom:20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:var(--sub);margin-bottom:8px}
+  textarea{width:100%;min-height:160px;background:#0d0f13;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--acc)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  button{background:var(--acc);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:14px;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  button:hover{filter:brightness(1.1)}
+  .out{background:#0d0f13;border:1px solid var(--line);border-radius:8px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all;min-height:48px;color:#c8d0dc;white-space:pre-wrap}
+  .meta{display:flex;gap:18px;font-size:12px;color:var(--sub);margin-top:8px;flex-wrap:wrap}
+  .ok{color:var(--ok)}
+  .warn{color:#e67e22}
+  .hint{font-size:12px;color:var(--sub);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>加密器 1｜异或Base64原版</h1>
+  <div class="panel">
+    <label>JS代码</label>
+    <textarea id="src"></textarea>
+    <div class="row">
+      <button id="btnEnc">加密生成</button>
+      <button class="ghost" id="btnDemo">填入加载代码</button>
+    </div>
+  </div>
+  <div class="panel">
+    <label>密文</label>
+    <div class="out" id="cipher">—</div>
+    <div class="meta">
+      <span>密钥：<span id="key" class="ok">—</span></span>
+      <span>自检：<span id="check">—</span></span>
+      <span>标题：<span id="title" class="ok">—</span></span>
+    </div>
+  </div>
+  <div class="panel">
+    <label>解密HTML</label>
+    <div class="out" id="runnerCode"></div>
+    <div class="row">
+      <button id="btnCopyRunner">复制页面HTML</button>
+      <button class="ghost" id="btnCopyCipher">复制密文</button>
+    </div>
+  </div>
+</div>
+<script>
+function be4decode(s){var c,d,e,h,j,n,r,i=0,v='',t='',l='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';while(i<s.length){c=l.indexOf(s.charAt(i++));d=l.indexOf(s.charAt(i++));e=l.indexOf(s.charAt(i++));h=l.indexOf(s.charAt(i++));j=(c<<2)|(d>>4);n=((d&15)<<4)|(e>>2);r=((e&3)<<6)|h;v+=String.fromCharCode(j);if(e!=64)v+=String.fromCharCode(n);if(h!=64)v+=String.fromCharCode(r);}c=d=i=0;while(i<v.length){c=v.charCodeAt(i);if(c<128){t+=String.fromCharCode(c);i++;}else if((c>191)&&(c<224)){d=v.charCodeAt(i+1);t+=String.fromCharCode(((c&31)<<6)|(d&63));i+=2;}else{d=v.charCodeAt(i+1);e=v.charCodeAt(i+2);t+=String.fromCharCode(((c&15)<<12)|((d&63)<<6)|(e&63));i+=3;}}return t;}
+function utf8ToB64(str){return btoa(unescape(encodeURIComponent(str)));}
+function escapeB64(c){return c.replace(/z/g,'zE0x').replace(/\+/g,'zE1x').replace(/\//g,'zE2x').replace(/=/g,'zE3x');}
+function unescapeB64(s){return s.replace(/zE([0-3])x/g,function(a,b){return ['z','+','/','='][+b];});}
+function genKey(){var chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',k='';for(var i=0;i<32;i++)k+=chars.charAt(Math.floor(Math.random()*chars.length));return k;}
+function randTitle(){var chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',k='';for(var i=0;i<5;i++)k+=chars.charAt(Math.floor(Math.random()*chars.length));return k;}
+function wrapCode(code){var safe=code.replace(/<\/script>/g,'<\\/script>');return '<script type="text/javascript">\n'+safe+'\n<\/script>';}
+function encrypt(wrapped,key){var t=utf8ToB64(wrapped),s='';for(var i=0;i<t.length;i++)s+=String.fromCharCode(t.charCodeAt(i)^key.charCodeAt(i%32));var c=btoa(s);return escapeB64(c)+key;}
+function decrypt(payload){var s=payload.replace(/<.+?>/g,'').replace(/[^A-Za-z0-9\+\/\=zE]/g,'');s=unescapeB64(s);var p=s.slice(-32);s=s.slice(0,-32);s=be4decode(s);var t='';for(var i=0;i<s.length;i++)t+=String.fromCharCode(s.charCodeAt(i)^p.charCodeAt(i%32));return be4decode(t);}
+function makeFakeText(rawCipher){var fakeSymbols=[' ','.',',','!'];var arr=[];var idx=0;while(idx<rawCipher.length){var takeLen=4+Math.floor(Math.random()*8);var seg=rawCipher.slice(idx,idx+takeLen);idx+=takeLen;var sym=fakeSymbols[Math.floor(Math.random()*fakeSymbols.length)];arr.push(seg+sym);}var pList=arr.map(function(item){return '<p>'+item+'</p>';}).join('');return pList;}
+function runnerTemplate(cipher,title){var pHtml=makeFakeText(cipher);return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${title}</title></head><body><div class="ukwztmqq" style="overflow:hidden;height:500px;padding-top:1600px;">${pHtml}</div><script type="text/javascript">(function(){function be4(s){var c,d,e,h,j,n,r,i=0,v='',t='',o='indexOf',q='charAt',w='charCodeAt',f=String.fromCharCode,l='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';l+='0123456789+/=';while(i<s.length){c=l[o](s[q](i++));d=l[o](s[q](i++));e=l[o](s[q](i++));h=l[o](s[q](i++));j=(c<<2)|(d>>4);n=((d&15)<<4)|(e>>2);r=((e&3)<<6)|h;v=v+f(j);if(e!=64){v=v+f(n)}if(h!=64){v=v+f(r)}}c=d=i=0;while(i<v.length){c=v[w](i);if(c<128){t+=f(c);i++}else if((c>191)&&(c<224)){d=v[w](i+1);t+=f(((c&31)<<6)|(d&63));i+=2}else{d=v[w](i+1);e=v[w](i+2);t+=f(((c&15)<<12)|((d&63)<<6)|(e&63));i+=3}}return(t)}var i=0,t='',p,e=document.getElementsByClassName('ukwztmqq').item(0);if(!e.style)return;e.style.height='0';e.style.display='none';s=e.innerHTML;s=s.replace(/<.+?>/g,'').replace(/[^A-Za-z0-9\\+\\/\\=zE]/g,'').replace(/zE([0-3])x/g,function(a,b){return['z','+','/','='][b]});p=s.slice(-32);s=s.slice(0,-32);s=be4(s);for(i=0;i<s.length;i++)t+=String.fromCharCode(s.charCodeAt(i)^p.charCodeAt(i%32));document.write(be4(t));s=t=p=''})();<\/script></body></html>`;}
+var currentCipher='',currentKey='',currentRunner='',currentTitle='';
+function $(id){return document.getElementById(id);}
+function copyText(text){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');alert('复制成功');}catch(err){navigator.clipboard.writeText(text).then(()=>alert('复制成功'));}ta.remove();}
+$('btnDemo').onclick=function(){$('src').value='document.write(\'<script src="https://wmjs.pplycloud.com/wcrk/wwe.js?\'+Math.random()+\'"><\\/script>\');';};
+$('btnEnc').onclick=function(){var src=$('src').value;if(!src){alert('请输入代码');return;}currentKey=genKey();currentTitle=randTitle();var wrapped=wrapCode(src);currentCipher=encrypt(wrapped,currentKey);var back=decrypt(currentCipher);var ok=back===wrapped;currentRunner=runnerTemplate(currentCipher,currentTitle);$('cipher').textContent=currentCipher;$('key').textContent=currentKey;$('title').textContent=currentTitle;$('check').innerHTML=ok?'<span class="ok">通过 ✓</span>':'<span class="warn">失败 ✗</span>';$('runnerCode').textContent=currentRunner;};
+$('btnCopyRunner').onclick=function(){if(!currentRunner){alert('先生成');return;}copyText(currentRunner);};
+$('btnCopyCipher').onclick=function(){if(!currentCipher){alert('先生成');return;}copyText(currentCipher);};
+</script>
+</body>
+</html>
